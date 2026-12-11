@@ -1,0 +1,100 @@
+package com.example.cleaner
+
+import android.os.Bundle
+import android.text.format.Formatter
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import rikka.shizuku.Shizuku
+
+/** 止めたくないアプリ（通知・目覚まし・音楽など）をここに追加 */
+private val USER_WHITELIST = setOf(
+    "jp.naver.line.android",
+    "com.google.android.deskclock",
+)
+
+class MainActivity : ComponentActivity() {
+
+    private var status by mutableStateOf("確認中…")
+    private var ready by mutableStateOf(false)
+
+    private val binderListener = Shizuku.OnBinderReceivedListener { refresh() }
+    private val binderDeadListener = Shizuku.OnBinderDeadListener { refresh() }
+    private val permListener = Shizuku.OnRequestPermissionResultListener { _, _ -> refresh() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Shizuku.addBinderReceivedListenerSticky(binderListener)
+        Shizuku.addBinderDeadListener(binderDeadListener)
+        Shizuku.addRequestPermissionResultListener(permListener)
+        val cleaner = Cleaner(this)
+        setContent { MaterialTheme { Screen(cleaner) } }
+    }
+
+    override fun onResume() { super.onResume(); refresh() }
+
+    override fun onDestroy() {
+        Shizuku.removeBinderReceivedListener(binderListener)
+        Shizuku.removeBinderDeadListener(binderDeadListener)
+        Shizuku.removeRequestPermissionResultListener(permListener)
+        ShizukuManager.unbind()
+        super.onDestroy()
+    }
+
+    private fun refresh() {
+        ready = ShizukuManager.hasPermission()
+        status = when {
+            !ShizukuManager.isRunning() -> "未起動（Shizukuアプリで起動してください）"
+            !ready -> "権限がありません"
+            else -> "接続OK"
+        }
+        if (ready) ShizukuManager.bind()
+    }
+
+    @Composable
+    private fun Screen(cleaner: Cleaner) {
+        val scope = rememberCoroutineScope()
+        var running by remember { mutableStateOf(false) }
+        var log by remember { mutableStateOf("") }
+
+        Column(
+            Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("Shizuku：$status")
+            if (!ready && ShizukuManager.isRunning()) {
+                OutlinedButton(onClick = { ShizukuManager.requestPermission() }) {
+                    Text("Shizukuの権限を許可する")
+                }
+            }
+            Button(
+                enabled = ready && !running,
+                modifier = Modifier.fillMaxWidth().height(96.dp),
+                onClick = {
+                    running = true
+                    scope.launch {
+                        log = runCatching { cleaner.oneTapClean(USER_WHITELIST) }.fold(
+                            onSuccess = {
+                                val size = Formatter.formatFileSize(this@MainActivity, it.freedBytes)
+                                "✅ $size 解放／${it.stopped.size}アプリ停止\n\n${it.log}"
+                            },
+                            onFailure = { "❌ ${it.message}" }
+                        )
+                        running = false
+                    }
+                }
+            ) {
+                Text(if (running) "クリーニング中…" else "ワンタップ クリーン", fontSize = 22.sp)
+            }
+            Text(log, Modifier.verticalScroll(rememberScrollState()))
+        }
+    }
+}
