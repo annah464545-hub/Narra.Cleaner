@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- 除外リストにインストール済みアプリの一覧を出すために必要（サイドロード用） -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
     <!-- ホームアプリ（ランチャー）を除外リストに入れるために必要 -->
     <queries>
         <intent>

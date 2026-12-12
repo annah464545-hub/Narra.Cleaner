@@ -3,6 +3,7 @@ package com.example.cleaner
 import android.os.Bundle
 import android.text.format.Formatter
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -16,16 +17,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
 
-/** 止めたくないアプリ（通知・目覚まし・音楽など）をここに追加 */
-private val USER_WHITELIST = setOf(
-    "jp.naver.line.android",
-    "com.google.android.deskclock",
-)
-
 class MainActivity : ComponentActivity() {
 
     private var status by mutableStateOf("確認中…")
     private var ready by mutableStateOf(false)
+    private var showList by mutableStateOf(false)
+    private lateinit var store: WhitelistStore
 
     private val binderListener = Shizuku.OnBinderReceivedListener { refresh() }
     private val binderDeadListener = Shizuku.OnBinderDeadListener { refresh() }
@@ -33,6 +30,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        store = WhitelistStore(this)
         Shizuku.addBinderReceivedListenerSticky(binderListener)
         Shizuku.addBinderDeadListener(binderDeadListener)
         Shizuku.addRequestPermissionResultListener(permListener)
@@ -41,7 +39,11 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(
                 colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
             ) {
-                Surface(Modifier.fillMaxSize()) { Screen(cleaner) }
+                Surface(Modifier.fillMaxSize()) {
+                    BackHandler(enabled = showList) { showList = false }
+                    if (showList) WhitelistScreen(store) { showList = false }
+                    else Screen(cleaner)
+                }
             }
         }
     }
@@ -89,7 +91,7 @@ class MainActivity : ComponentActivity() {
                 onClick = {
                     running = true
                     scope.launch {
-                        log = runCatching { cleaner.oneTapClean(USER_WHITELIST) }.fold(
+                        log = runCatching { cleaner.oneTapClean(store.load()) }.fold(
                             onSuccess = {
                                 val size = Formatter.formatFileSize(this@MainActivity, it.freedBytes)
                                 "✅ $size 解放／${it.stopped.size}アプリ停止\n\n${it.log}"
@@ -101,6 +103,12 @@ class MainActivity : ComponentActivity() {
                 }
             ) {
                 Text(if (running) "クリーニング中…" else "ワンタップ クリーン", fontSize = 22.sp)
+            }
+            OutlinedButton(
+                onClick = { showList = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("除外アプリを選ぶ（${store.load().size}件）")
             }
             Text(log, Modifier.verticalScroll(rememberScrollState()))
         }
