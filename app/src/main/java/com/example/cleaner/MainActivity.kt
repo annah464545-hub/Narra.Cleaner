@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
             Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Text("Narra.Cleaner  v${BuildConfig.VERSION_NAME}", fontSize = 24.sp)
             Text("Shizuku：$status")
             if (!ready && ShizukuManager.isRunning()) {
                 OutlinedButton(onClick = { ShizukuManager.requestPermission() }) {

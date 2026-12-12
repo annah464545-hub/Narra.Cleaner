@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val appVersionName = "0.1.0"
+val appVersionCode = 1
+
+base { archivesName.set("Narra.Cleaner-$appVersionName") }
+
 android {
     namespace = "com.example.cleaner"
     compileSdk = 35
@@ -11,8 +16,8 @@ android {
         applicationId = "com.example.cleaner"
         minSdk = 30          // Android 11+（ワイヤレスデバッグでShizukuを起動できる）
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
     buildFeatures { compose = true; aidl = true; buildConfig = true }
     compileOptions {
