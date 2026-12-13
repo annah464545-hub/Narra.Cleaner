@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val appVersionName = "1.1.0"
+val appVersionName = "0.2.0"
 val appVersionCode = 2
 
 base { archivesName.set("Narra.Cleaner-$appVersionName") }
